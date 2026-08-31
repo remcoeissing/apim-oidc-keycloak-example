@@ -1,0 +1,88 @@
+{
+  "realm": "${KEYCLOAK_REALM}",
+  "enabled": true,
+  "displayName": "APIM Experiment",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "clients": [
+    {
+      "clientId": "${API_AUDIENCE}",
+      "name": "Protected APIM API",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": []
+    },
+    {
+      "clientId": "developer-portal-test-console",
+      "name": "APIM Developer Portal Test Console",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${DEVELOPER_PORTAL_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${APIM_OAUTH_REDIRECT_URI}"
+      ],
+      "webOrigins": [],
+      "protocolMappers": [
+        {
+          "name": "apim-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "${API_AUDIENCE}",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "developer-portal-delegation",
+      "name": "APIM Developer Portal Delegation",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${DELEGATION_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "${DELEGATION_CALLBACK_URI}"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "${TEST_USER_NAME}",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "${TEST_USER_EMAIL}",
+      "firstName": "APIM",
+      "lastName": "Tester",
+      "credentials": [
+        {
+          "type": "password",
+          "temporary": false,
+          "value": "${TEST_USER_PASSWORD}"
+        }
+      ]
+    }
+  ]
+}

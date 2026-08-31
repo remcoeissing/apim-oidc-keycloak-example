@@ -1,0 +1,1391 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.44.1.10279",
+      "templateHash": "16932295497898471522"
+    }
+  },
+  "parameters": {
+    "environmentName": {
+      "type": "string",
+      "metadata": {
+        "description": "The azd environment name."
+      }
+    },
+    "location": {
+      "type": "string",
+      "metadata": {
+        "description": "The Azure region for the experiment."
+      }
+    },
+    "apimName": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "Existing API Management service name."
+      }
+    },
+    "apimResourceGroupName": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "Resource group containing the existing API Management service."
+      }
+    },
+    "apimSubscriptionId": {
+      "type": "string",
+      "defaultValue": "[subscription().subscriptionId]",
+      "metadata": {
+        "description": "Subscription containing the existing API Management service."
+      }
+    },
+    "apimProductName": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "Existing APIM product identifier to protect."
+      }
+    },
+    "authorizationServerName": {
+      "type": "string",
+      "defaultValue": "keycloak",
+      "minLength": 1,
+      "metadata": {
+        "description": "Name shown for the APIM OAuth authorization server."
+      }
+    },
+    "keycloakRealmName": {
+      "type": "string",
+      "defaultValue": "apim",
+      "minLength": 1,
+      "metadata": {
+        "description": "Keycloak realm name."
+      }
+    },
+    "apiAudience": {
+      "type": "string",
+      "defaultValue": "apim-api",
+      "minLength": 1,
+      "metadata": {
+        "description": "Audience expected by the protected APIs."
+      }
+    },
+    "applyProductPolicy": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Apply the APIM product JWT policy after the Keycloak realm has been bootstrapped."
+      }
+    },
+    "keycloakAdminPassword": {
+      "type": "securestring",
+      "metadata": {
+        "description": "Initial Keycloak administrator password."
+      }
+    },
+    "postgresAdminPassword": {
+      "type": "securestring",
+      "metadata": {
+        "description": "PostgreSQL administrator password."
+      }
+    },
+    "developerPortalClientSecret": {
+      "type": "securestring",
+      "metadata": {
+        "description": "OAuth client secret shared by Keycloak and APIM."
+      }
+    },
+    "delegationClientSecret": {
+      "type": "securestring",
+      "metadata": {
+        "description": "OIDC client secret used by the developer portal delegation Function."
+      }
+    },
+    "delegationValidationKey": {
+      "type": "securestring",
+      "metadata": {
+        "description": "Base64-encoded APIM delegation validation key."
+      }
+    },
+    "delegationValidationSecondaryKey": {
+      "type": "securestring",
+      "metadata": {
+        "description": "Base64-encoded secondary APIM delegation validation key used for key rotation."
+      }
+    },
+    "enablePortalDelegation": {
+      "type": "bool",
+      "defaultValue": false,
+      "metadata": {
+        "description": "Enable APIM portal delegation only after the Function code and Keycloak client are deployed."
+      }
+    },
+    "deployerPrincipalId": {
+      "type": "string",
+      "defaultValue": "[deployer().objectId]",
+      "metadata": {
+        "description": "Principal that azd uses to upload the Function deployment package."
+      }
+    }
+  },
+  "variables": {
+    "resourceToken": "[uniqueString(subscription().id, resourceGroup().id, parameters('location'), parameters('environmentName'))]",
+    "apimResourceId": "[format('/subscriptions/{0}/resourceGroups/{1}/providers/Microsoft.ApiManagement/service/{2}', parameters('apimSubscriptionId'), parameters('apimResourceGroupName'), parameters('apimName'))]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('azmod{0}', variables('resourceToken'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "developerPortalClientSecret": {
+            "value": "[parameters('developerPortalClientSecret')]"
+          },
+          "keycloakAdminPassword": {
+            "value": "[parameters('keycloakAdminPassword')]"
+          },
+          "keycloakRealmName": {
+            "value": "[parameters('keycloakRealmName')]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "postgresAdminPassword": {
+            "value": "[parameters('postgresAdminPassword')]"
+          },
+          "resourceToken": {
+            "value": "[variables('resourceToken')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "4893379941632007744"
+            }
+          },
+          "parameters": {
+            "developerPortalClientSecret": {
+              "type": "securestring"
+            },
+            "keycloakAdminPassword": {
+              "type": "securestring"
+            },
+            "keycloakRealmName": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "postgresAdminPassword": {
+              "type": "securestring"
+            },
+            "resourceToken": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "managedIdentityName": "[format('azid{0}', parameters('resourceToken'))]",
+            "registryName": "[toLower(format('azacr{0}', parameters('resourceToken')))]",
+            "logAnalyticsName": "[format('azlog{0}', parameters('resourceToken'))]",
+            "keyVaultName": "[toLower(format('azkv{0}', parameters('resourceToken')))]",
+            "postgresName": "[toLower(format('azpg{0}', parameters('resourceToken')))]",
+            "databaseName": "[toLower(format('azkc{0}', parameters('resourceToken')))]",
+            "environmentNameResource": "[format('azenv{0}', parameters('resourceToken'))]",
+            "containerAppName": "[format('azkca{0}', parameters('resourceToken'))]",
+            "postgresAdminUser": "keycloakadmin"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[variables('managedIdentityName')]",
+              "location": "[parameters('location')]"
+            },
+            {
+              "type": "Microsoft.ContainerRegistry/registries",
+              "apiVersion": "2023-07-01",
+              "name": "[variables('registryName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Basic"
+              },
+              "properties": {
+                "adminUserEnabled": false,
+                "publicNetworkAccess": "Enabled"
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', variables('registryName'))]",
+              "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', variables('registryName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), 'AcrPull')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ContainerRegistry/registries', variables('registryName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.OperationalInsights/workspaces",
+              "apiVersion": "2023-09-01",
+              "name": "[variables('logAnalyticsName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "retentionInDays": 30,
+                "features": {
+                  "searchVersion": 1
+                },
+                "sku": {
+                  "name": "PerGB2018"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2023-07-01",
+              "name": "[variables('keyVaultName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "enableRbacAuthorization": true,
+                "enabledForDeployment": true,
+                "enabledForTemplateDeployment": true,
+                "enabledForDiskEncryption": false,
+                "publicNetworkAccess": "Enabled",
+                "tenantId": "[subscription().tenantId]",
+                "sku": {
+                  "family": "A",
+                  "name": "standard"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), 'Key Vault Secrets Officer')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), 'Key Vault Secrets User')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.DBforPostgreSQL/flexibleServers",
+              "apiVersion": "2024-08-01",
+              "name": "[variables('postgresName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard_B1ms",
+                "tier": "Burstable"
+              },
+              "properties": {
+                "administratorLogin": "[variables('postgresAdminUser')]",
+                "administratorLoginPassword": "[parameters('postgresAdminPassword')]",
+                "version": "17",
+                "storage": {
+                  "storageSizeGB": 32,
+                  "autoGrow": "Disabled",
+                  "tier": "P4"
+                },
+                "backup": {
+                  "backupRetentionDays": 7,
+                  "geoRedundantBackup": "Disabled"
+                },
+                "highAvailability": {
+                  "mode": "Disabled"
+                },
+                "network": {
+                  "publicNetworkAccess": "Enabled"
+                }
+              }
+            },
+            {
+              "type": "Microsoft.DBforPostgreSQL/flexibleServers/databases",
+              "apiVersion": "2024-08-01",
+              "name": "[format('{0}/{1}', variables('postgresName'), variables('databaseName'))]",
+              "properties": {
+                "charset": "UTF8",
+                "collation": "en_US.utf8"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('postgresName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.DBforPostgreSQL/flexibleServers/firewallRules",
+              "apiVersion": "2024-08-01",
+              "name": "[format('{0}/{1}', variables('postgresName'), 'AllowAzureServices')]",
+              "properties": {
+                "startIpAddress": "0.0.0.0",
+                "endIpAddress": "0.0.0.0"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('postgresName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'postgres-admin-password')]",
+              "properties": {
+                "value": "[parameters('postgresAdminPassword')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'keycloak-admin-password')]",
+              "properties": {
+                "value": "[parameters('keycloakAdminPassword')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'developer-portal-client-secret')]",
+              "properties": {
+                "value": "[parameters('developerPortalClientSecret')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', variables('keyVaultName'), 'keycloak-database-url')]",
+              "properties": {
+                "value": "[format('jdbc:postgresql://{0}:5432/{1}?sslmode=require', reference(resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('postgresName')), '2024-08-01').fullyQualifiedDomainName, variables('databaseName'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName'))]",
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('postgresName'))]",
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers/databases', variables('postgresName'), variables('databaseName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.App/managedEnvironments",
+              "apiVersion": "2024-03-01",
+              "name": "[variables('environmentNameResource')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "appLogsConfiguration": {
+                  "destination": "log-analytics",
+                  "logAnalyticsConfiguration": {
+                    "customerId": "[reference(resourceId('Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName')), '2023-09-01').customerId]",
+                    "sharedKey": "[listKeys(resourceId('Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName')), '2023-09-01').primarySharedKey]"
+                  }
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.App/containerApps",
+              "apiVersion": "2024-03-01",
+              "name": "[variables('containerAppName')]",
+              "location": "[parameters('location')]",
+              "tags": {
+                "azd-service-name": "keycloak"
+              },
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')))]": {}
+                }
+              },
+              "properties": {
+                "managedEnvironmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('environmentNameResource'))]",
+                "configuration": {
+                  "activeRevisionsMode": "Single",
+                  "registries": [
+                    {
+                      "server": "[reference(resourceId('Microsoft.ContainerRegistry/registries', variables('registryName')), '2023-07-01').loginServer]",
+                      "identity": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName'))]"
+                    }
+                  ],
+                  "secrets": [
+                    {
+                      "name": "keycloak-admin-password",
+                      "value": "[parameters('keycloakAdminPassword')]"
+                    },
+                    {
+                      "name": "postgres-admin-password",
+                      "value": "[parameters('postgresAdminPassword')]"
+                    },
+                    {
+                      "name": "database-url",
+                      "value": "[format('jdbc:postgresql://{0}:5432/{1}?sslmode=require', reference(resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('postgresName')), '2024-08-01').fullyQualifiedDomainName, variables('databaseName'))]"
+                    }
+                  ],
+                  "ingress": {
+                    "external": true,
+                    "targetPort": 8080,
+                    "transport": "auto",
+                    "allowInsecure": false,
+                    "corsPolicy": {
+                      "allowedOrigins": [
+                        "*"
+                      ],
+                      "allowedMethods": [
+                        "GET",
+                        "POST",
+                        "OPTIONS"
+                      ],
+                      "allowedHeaders": [
+                        "Authorization",
+                        "Content-Type"
+                      ]
+                    }
+                  }
+                },
+                "template": {
+                  "containers": [
+                    {
+                      "name": "keycloak",
+                      "image": "quay.io/keycloak/keycloak:26.4.0",
+                      "args": [
+                        "start",
+                        "--http-enabled=true",
+                        "--proxy-headers=xforwarded",
+                        "[format('--hostname=https://{0}.{1}', variables('containerAppName'), reference(resourceId('Microsoft.App/managedEnvironments', variables('environmentNameResource')), '2024-03-01').defaultDomain)]"
+                      ],
+                      "env": [
+                        {
+                          "name": "KC_DB",
+                          "value": "postgres"
+                        },
+                        {
+                          "name": "KC_DB_URL",
+                          "secretRef": "database-url"
+                        },
+                        {
+                          "name": "KC_DB_USERNAME",
+                          "value": "[variables('postgresAdminUser')]"
+                        },
+                        {
+                          "name": "KC_DB_PASSWORD",
+                          "secretRef": "postgres-admin-password"
+                        },
+                        {
+                          "name": "KC_BOOTSTRAP_ADMIN_USERNAME",
+                          "value": "keycloakadmin"
+                        },
+                        {
+                          "name": "KC_BOOTSTRAP_ADMIN_PASSWORD",
+                          "secretRef": "keycloak-admin-password"
+                        },
+                        {
+                          "name": "KC_HEALTH_ENABLED",
+                          "value": "true"
+                        },
+                        {
+                          "name": "KC_METRICS_ENABLED",
+                          "value": "true"
+                        }
+                      ],
+                      "resources": {
+                        "cpu": "[json('0.5')]",
+                        "memory": "1Gi"
+                      },
+                      "probes": [
+                        {
+                          "type": "Startup",
+                          "httpGet": {
+                            "path": "/health/started",
+                            "port": 9000
+                          },
+                          "initialDelaySeconds": 10,
+                          "periodSeconds": 10,
+                          "failureThreshold": 30
+                        },
+                        {
+                          "type": "Readiness",
+                          "httpGet": {
+                            "path": "/health/ready",
+                            "port": 9000
+                          },
+                          "initialDelaySeconds": 30,
+                          "periodSeconds": 10,
+                          "failureThreshold": 6
+                        },
+                        {
+                          "type": "Liveness",
+                          "httpGet": {
+                            "path": "/health/live",
+                            "port": 9000
+                          },
+                          "initialDelaySeconds": 60,
+                          "periodSeconds": 20,
+                          "failureThreshold": 3
+                        }
+                      ]
+                    }
+                  ],
+                  "scale": {
+                    "minReplicas": 0,
+                    "maxReplicas": 1,
+                    "rules": [
+                      {
+                        "name": "http",
+                        "http": {
+                          "metadata": {
+                            "concurrentRequests": "10"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              "dependsOn": [
+                "[extensionResourceId(resourceId('Microsoft.ContainerRegistry/registries', variables('registryName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.ContainerRegistry/registries', variables('registryName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), 'AcrPull'))]",
+                "[resourceId('Microsoft.ContainerRegistry/registries', variables('registryName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', variables('keyVaultName'), 'developer-portal-client-secret')]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), 'Key Vault Secrets Officer'))]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', variables('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName')), 'Key Vault Secrets User'))]",
+                "[resourceId('Microsoft.App/managedEnvironments', variables('environmentNameResource'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('managedIdentityName'))]",
+                "[resourceId('Microsoft.DBforPostgreSQL/flexibleServers', variables('postgresName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "containerRegistryEndpoint": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', variables('registryName')), '2023-07-01').loginServer]"
+            },
+            "keycloakUrl": {
+              "type": "string",
+              "value": "[format('https://{0}', reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01').configuration.ingress.fqdn)]"
+            },
+            "realmUrl": {
+              "type": "string",
+              "value": "[format('{0}/realms/{1}', format('https://{0}', reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01').configuration.ingress.fqdn), parameters('keycloakRealmName'))]"
+            },
+            "discoveryUrl": {
+              "type": "string",
+              "value": "[format('{0}/.well-known/openid-configuration', format('{0}/realms/{1}', format('https://{0}', reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01').configuration.ingress.fqdn), parameters('keycloakRealmName')))]"
+            },
+            "authorizationUrl": {
+              "type": "string",
+              "value": "[format('{0}/protocol/openid-connect/auth', format('{0}/realms/{1}', format('https://{0}', reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01').configuration.ingress.fqdn), parameters('keycloakRealmName')))]"
+            },
+            "tokenUrl": {
+              "type": "string",
+              "value": "[format('{0}/protocol/openid-connect/token', format('{0}/realms/{1}', format('https://{0}', reference(resourceId('Microsoft.App/containerApps', variables('containerAppName')), '2024-03-01').configuration.ingress.fqdn), parameters('keycloakRealmName')))]"
+            },
+            "keycloakAdminSecretName": {
+              "type": "string",
+              "value": "keycloak-admin-password"
+            },
+            "developerPortalClientSecretName": {
+              "type": "string",
+              "value": "developer-portal-client-secret"
+            },
+            "keyVaultName": {
+              "type": "string",
+              "value": "[variables('keyVaultName')]"
+            },
+            "logAnalyticsWorkspaceId": {
+              "type": "string",
+              "value": "[resourceId('Microsoft.OperationalInsights/workspaces', variables('logAnalyticsName'))]"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('azapim{0}', variables('resourceToken'))]",
+      "subscriptionId": "[parameters('apimSubscriptionId')]",
+      "resourceGroup": "[parameters('apimResourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "apiAudience": {
+            "value": "[parameters('apiAudience')]"
+          },
+          "applyProductPolicy": {
+            "value": "[parameters('applyProductPolicy')]"
+          },
+          "apimName": {
+            "value": "[parameters('apimName')]"
+          },
+          "apimProductName": {
+            "value": "[parameters('apimProductName')]"
+          },
+          "authorizationServerName": {
+            "value": "[parameters('authorizationServerName')]"
+          },
+          "developerPortalClientSecret": {
+            "value": "[parameters('developerPortalClientSecret')]"
+          },
+          "keycloakDiscoveryUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.discoveryUrl.value]"
+          },
+          "keycloakIssuerUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.realmUrl.value]"
+          },
+          "keycloakTokenUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.tokenUrl.value]"
+          },
+          "keycloakAuthorizationUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.authorizationUrl.value]"
+          },
+          "keycloakRealmUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.realmUrl.value]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "12597886676631629843"
+            }
+          },
+          "parameters": {
+            "apiAudience": {
+              "type": "string"
+            },
+            "applyProductPolicy": {
+              "type": "bool"
+            },
+            "apimName": {
+              "type": "string"
+            },
+            "apimProductName": {
+              "type": "string"
+            },
+            "authorizationServerName": {
+              "type": "string"
+            },
+            "developerPortalClientSecret": {
+              "type": "securestring"
+            },
+            "keycloakAuthorizationUrl": {
+              "type": "string"
+            },
+            "keycloakDiscoveryUrl": {
+              "type": "string"
+            },
+            "keycloakIssuerUrl": {
+              "type": "string"
+            },
+            "keycloakRealmUrl": {
+              "type": "string"
+            },
+            "keycloakTokenUrl": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "productPolicyXml": "[format('<policies><inbound><base /><validate-jwt header-name=\"Authorization\" require-scheme=\"Bearer\" require-expiration-time=\"true\" require-signed-tokens=\"true\" failed-validation-httpcode=\"401\" failed-validation-error-message=\"Unauthorized. Access token is missing or invalid.\"><openid-config url=\"{0}\" /><audiences><audience>{1}</audience></audiences><issuers><issuer>{2}</issuer></issuers></validate-jwt><set-header name=\"Ocp-Apim-Subscription-Key\" exists-action=\"delete\" /></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /></on-error></policies>', parameters('keycloakDiscoveryUrl'), parameters('apiAudience'), parameters('keycloakIssuerUrl'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ApiManagement/service/authorizationServers",
+              "apiVersion": "2023-05-01-preview",
+              "name": "[format('{0}/{1}', parameters('apimName'), parameters('authorizationServerName'))]",
+              "properties": {
+                "displayName": "Keycloak",
+                "description": "Keycloak authorization server for Developer Portal test-console authorization.",
+                "clientRegistrationEndpoint": "[format('{0}/clients-registrations/openid-connect', parameters('keycloakRealmUrl'))]",
+                "authorizationEndpoint": "[parameters('keycloakAuthorizationUrl')]",
+                "authorizationMethods": [
+                  "GET"
+                ],
+                "tokenEndpoint": "[parameters('keycloakTokenUrl')]",
+                "clientAuthenticationMethod": [
+                  "Basic"
+                ],
+                "bearerTokenSendingMethods": [
+                  "authorizationHeader"
+                ],
+                "grantTypes": [
+                  "authorizationCode"
+                ],
+                "defaultScope": "[format('openid profile {0}', parameters('apiAudience'))]",
+                "clientId": "developer-portal-test-console",
+                "clientSecret": "[parameters('developerPortalClientSecret')]"
+              }
+            },
+            {
+              "condition": "[parameters('applyProductPolicy')]",
+              "type": "Microsoft.ApiManagement/service/products/policies",
+              "apiVersion": "2023-05-01-preview",
+              "name": "[format('{0}/{1}/{2}', parameters('apimName'), parameters('apimProductName'), 'policy')]",
+              "properties": {
+                "format": "rawxml",
+                "value": "[variables('productPolicyXml')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ApiManagement/service/authorizationServers', parameters('apimName'), parameters('authorizationServerName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "oauthRedirectUri": {
+              "type": "string",
+              "value": "[format('{0}/signin-oauth/code/callback/{1}', reference(resourceId('Microsoft.ApiManagement/service', parameters('apimName')), '2023-05-01-preview').developerPortalUrl, parameters('authorizationServerName'))]"
+            },
+            "developerPortalUrl": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.ApiManagement/service', parameters('apimName')), '2023-05-01-preview').developerPortalUrl]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('azfn{0}', variables('resourceToken'))]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "apimDeveloperPortalUrl": {
+            "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('apimSubscriptionId'), parameters('apimResourceGroupName')), 'Microsoft.Resources/deployments', format('azapim{0}', variables('resourceToken'))), '2025-04-01').outputs.developerPortalUrl.value]"
+          },
+          "apimResourceId": {
+            "value": "[variables('apimResourceId')]"
+          },
+          "deployerPrincipalId": {
+            "value": "[parameters('deployerPrincipalId')]"
+          },
+          "delegationClientSecret": {
+            "value": "[parameters('delegationClientSecret')]"
+          },
+          "delegationValidationKey": {
+            "value": "[parameters('delegationValidationKey')]"
+          },
+          "keycloakIssuer": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.realmUrl.value]"
+          },
+          "keyVaultName": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.keyVaultName.value]"
+          },
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "logAnalyticsWorkspaceId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.logAnalyticsWorkspaceId.value]"
+          },
+          "resourceToken": {
+            "value": "[variables('resourceToken')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "17661453229018990179"
+            }
+          },
+          "parameters": {
+            "apimResourceId": {
+              "type": "string"
+            },
+            "apimDeveloperPortalUrl": {
+              "type": "string"
+            },
+            "deployerPrincipalId": {
+              "type": "string"
+            },
+            "delegationClientSecret": {
+              "type": "securestring"
+            },
+            "delegationValidationKey": {
+              "type": "securestring"
+            },
+            "keycloakIssuer": {
+              "type": "string"
+            },
+            "keyVaultName": {
+              "type": "string"
+            },
+            "location": {
+              "type": "string"
+            },
+            "logAnalyticsWorkspaceId": {
+              "type": "string"
+            },
+            "resourceToken": {
+              "type": "string"
+            }
+          },
+          "variables": {
+            "identityName": "[format('azidfn{0}', parameters('resourceToken'))]",
+            "storageName": "[toLower(format('azst{0}', parameters('resourceToken')))]",
+            "appInsightsName": "[format('azai{0}', parameters('resourceToken'))]",
+            "planName": "[format('azasp{0}', parameters('resourceToken'))]",
+            "functionName": "[format('azfn{0}', parameters('resourceToken'))]",
+            "deploymentContainerName": "deploymentpackage",
+            "delegationClientId": "developer-portal-delegation",
+            "callbackUrl": "[format('https://{0}.azurewebsites.net/api/delegation/callback', variables('functionName'))]"
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[variables('identityName')]",
+              "location": "[parameters('location')]"
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', parameters('keyVaultName'), 'delegation-client-secret')]",
+              "properties": {
+                "value": "[parameters('delegationClientSecret')]"
+              }
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults/secrets",
+              "apiVersion": "2023-07-01",
+              "name": "[format('{0}/{1}', parameters('keyVaultName'), 'delegation-validation-key')]",
+              "properties": {
+                "value": "[parameters('delegationValidationKey')]"
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName'))]",
+              "name": "[guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Key Vault Secrets User')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4633458b-17de-408a-b874-0445c86b69e6')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-05-01",
+              "name": "[variables('storageName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "allowBlobPublicAccess": false,
+                "allowSharedKeyAccess": false,
+                "minimumTlsVersion": "TLS1_2",
+                "publicNetworkAccess": "Enabled",
+                "supportsHttpsTrafficOnly": true
+              }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}', variables('storageName'), 'default')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', variables('storageName'), 'default', variables('deploymentContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', variables('storageName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Blob Data Owner')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), parameters('deployerPrincipalId'), 'Storage Blob Data Owner')]",
+              "properties": {
+                "principalId": "[parameters('deployerPrincipalId')]",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Blob Data Contributor')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Queue Data Contributor')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '974c5e8b-45b9-4653-ba55-5f855dd0fb88')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Table Data Contributor')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Insights/components",
+              "apiVersion": "2020-02-02",
+              "name": "[variables('appInsightsName')]",
+              "location": "[parameters('location')]",
+              "kind": "web",
+              "properties": {
+                "Application_Type": "web",
+                "DisableLocalAuth": true,
+                "WorkspaceResourceId": "[parameters('logAnalyticsWorkspaceId')]"
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Insights/components', variables('appInsightsName'))]",
+              "name": "[guid(resourceId('Microsoft.Insights/components', variables('appInsightsName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Monitoring Metrics Publisher')]",
+              "properties": {
+                "principalId": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '3913510d-42f4-4e42-8a64-420c390055eb')]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Insights/components', variables('appInsightsName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Web/serverfarms",
+              "apiVersion": "2024-04-01",
+              "name": "[variables('planName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "FC1",
+                "tier": "FlexConsumption"
+              },
+              "properties": {
+                "reserved": true
+              }
+            },
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2024-04-01",
+              "name": "[variables('functionName')]",
+              "location": "[parameters('location')]",
+              "kind": "functionapp,linux",
+              "tags": {
+                "azd-service-name": "delegation"
+              },
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')))]": {}
+                }
+              },
+              "properties": {
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', variables('planName'))]",
+                "httpsOnly": true,
+                "keyVaultReferenceIdentity": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+                "functionAppConfig": {
+                  "deployment": {
+                    "storage": {
+                      "type": "blobContainer",
+                      "value": "[format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), '2023-05-01').primaryEndpoints.blob, variables('deploymentContainerName'))]",
+                      "authentication": {
+                        "type": "UserAssignedIdentity",
+                        "userAssignedIdentityResourceId": "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]"
+                      }
+                    }
+                  },
+                  "scaleAndConcurrency": {
+                    "maximumInstanceCount": 10,
+                    "instanceMemoryMB": 2048
+                  },
+                  "runtime": {
+                    "name": "dotnet-isolated",
+                    "version": "8.0"
+                  }
+                },
+                "siteConfig": {
+                  "alwaysOn": false,
+                  "ftpsState": "Disabled",
+                  "minTlsVersion": "1.2",
+                  "appSettings": [
+                    {
+                      "name": "APPLICATIONINSIGHTS_AUTHENTICATION_STRING",
+                      "value": "[format('ClientId={0};Authorization=AAD', reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId)]"
+                    },
+                    {
+                      "name": "APPLICATIONINSIGHTS_CONNECTION_STRING",
+                      "value": "[reference(resourceId('Microsoft.Insights/components', variables('appInsightsName')), '2020-02-02').ConnectionString]"
+                    },
+                    {
+                      "name": "AZURE_CLIENT_ID",
+                      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId]"
+                    },
+                    {
+                      "name": "AzureWebJobsStorage__blobServiceUri",
+                      "value": "[reference(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), '2023-05-01').primaryEndpoints.blob]"
+                    },
+                    {
+                      "name": "AzureWebJobsStorage__clientId",
+                      "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').clientId]"
+                    },
+                    {
+                      "name": "AzureWebJobsStorage__credential",
+                      "value": "managedidentity"
+                    },
+                    {
+                      "name": "DELEGATION_VALIDATION_KEY",
+                      "value": "[format('@Microsoft.KeyVault(SecretUri={0})', reference(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'delegation-validation-key'), '2023-07-01').secretUriWithVersion)]"
+                    },
+                    {
+                      "name": "FUNCTIONS_EXTENSION_VERSION",
+                      "value": "~4"
+                    },
+                    {
+                      "name": "KEYCLOAK_DELEGATION_CLIENT_ID",
+                      "value": "[variables('delegationClientId')]"
+                    },
+                    {
+                      "name": "KEYCLOAK_DELEGATION_CLIENT_SECRET",
+                      "value": "[format('@Microsoft.KeyVault(SecretUri={0})', reference(resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'delegation-client-secret'), '2023-07-01').secretUriWithVersion)]"
+                    },
+                    {
+                      "name": "KEYCLOAK_ISSUER",
+                      "value": "[parameters('keycloakIssuer')]"
+                    },
+                    {
+                      "name": "OIDC_CALLBACK_URL",
+                      "value": "[variables('callbackUrl')]"
+                    },
+                    {
+                      "name": "APIM_RESOURCE_ID",
+                      "value": "[parameters('apimResourceId')]"
+                    },
+                    {
+                      "name": "APIM_DEVELOPER_PORTAL_URL",
+                      "value": "[parameters('apimDeveloperPortalUrl')]"
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Insights/components', variables('appInsightsName'))]",
+                "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Blob Data Contributor'))]",
+                "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Blob Data Owner'))]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'delegation-client-secret')]",
+                "[resourceId('Microsoft.KeyVault/vaults/secrets', parameters('keyVaultName'), 'delegation-validation-key')]",
+                "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), parameters('deployerPrincipalId'), 'Storage Blob Data Owner'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices/containers', variables('storageName'), 'default', variables('deploymentContainerName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName'))]",
+                "[extensionResourceId(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.KeyVault/vaults', parameters('keyVaultName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Key Vault Secrets User'))]",
+                "[extensionResourceId(resourceId('Microsoft.Insights/components', variables('appInsightsName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Insights/components', variables('appInsightsName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Monitoring Metrics Publisher'))]",
+                "[resourceId('Microsoft.Web/serverfarms', variables('planName'))]",
+                "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Queue Data Contributor'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', variables('storageName'))]",
+                "[extensionResourceId(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.Storage/storageAccounts', variables('storageName')), resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), 'Storage Table Data Contributor'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Insights/diagnosticSettings",
+              "apiVersion": "2021-05-01-preview",
+              "scope": "[resourceId('Microsoft.Web/sites', variables('functionName'))]",
+              "name": "[format('azds{0}', parameters('resourceToken'))]",
+              "properties": {
+                "workspaceId": "[parameters('logAnalyticsWorkspaceId')]",
+                "logs": [
+                  {
+                    "categoryGroup": "allLogs",
+                    "enabled": true
+                  }
+                ],
+                "metrics": [
+                  {
+                    "category": "AllMetrics",
+                    "enabled": true
+                  }
+                ]
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', variables('functionName'))]"
+              ]
+            }
+          ],
+          "outputs": {
+            "callbackUrl": {
+              "type": "string",
+              "value": "[variables('callbackUrl')]"
+            },
+            "endpointUrl": {
+              "type": "string",
+              "value": "[format('https://{0}/api/delegation', reference(resourceId('Microsoft.Web/sites', variables('functionName')), '2024-04-01').defaultHostName)]"
+            },
+            "identityPrincipalId": {
+              "type": "string",
+              "value": "[reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('identityName')), '2023-01-31').principalId]"
+            },
+            "functionName": {
+              "type": "string",
+              "value": "[variables('functionName')]"
+            }
+          }
+        }
+      },
+      "dependsOn": [
+        "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('apimSubscriptionId'), parameters('apimResourceGroupName')), 'Microsoft.Resources/deployments', format('azapim{0}', variables('resourceToken')))]",
+        "[resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken')))]"
+      ]
+    },
+    {
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[format('azapimd{0}', variables('resourceToken'))]",
+      "subscriptionId": "[parameters('apimSubscriptionId')]",
+      "resourceGroup": "[parameters('apimResourceGroupName')]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "apimName": {
+            "value": "[parameters('apimName')]"
+          },
+          "delegationEndpointUrl": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azfn{0}', variables('resourceToken'))), '2025-04-01').outputs.endpointUrl.value]"
+          },
+          "enablePortalDelegation": {
+            "value": "[parameters('enablePortalDelegation')]"
+          },
+          "functionIdentityPrincipalId": {
+            "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azfn{0}', variables('resourceToken'))), '2025-04-01').outputs.identityPrincipalId.value]"
+          },
+          "validationKey": {
+            "value": "[parameters('delegationValidationKey')]"
+          },
+          "validationSecondaryKey": {
+            "value": "[parameters('delegationValidationSecondaryKey')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.44.1.10279",
+              "templateHash": "17363009536013075027"
+            }
+          },
+          "parameters": {
+            "apimName": {
+              "type": "string"
+            },
+            "delegationEndpointUrl": {
+              "type": "string"
+            },
+            "enablePortalDelegation": {
+              "type": "bool"
+            },
+            "functionIdentityPrincipalId": {
+              "type": "string"
+            },
+            "validationKey": {
+              "type": "securestring"
+            },
+            "validationSecondaryKey": {
+              "type": "securestring"
+            }
+          },
+          "resources": [
+            {
+              "condition": "[parameters('enablePortalDelegation')]",
+              "type": "Microsoft.ApiManagement/service/portalsettings",
+              "apiVersion": "2024-05-01",
+              "name": "[format('{0}/{1}', parameters('apimName'), 'delegation')]",
+              "properties": {
+                "subscriptions": {
+                  "enabled": false
+                },
+                "url": "[parameters('delegationEndpointUrl')]",
+                "userRegistration": {
+                  "enabled": true
+                },
+                "validationKey": "[parameters('validationKey')]",
+                "validationSecondaryKey": "[parameters('validationSecondaryKey')]"
+              }
+            },
+            {
+              "condition": "[parameters('enablePortalDelegation')]",
+              "type": "Microsoft.ApiManagement/service/portalsettings",
+              "apiVersion": "2024-05-01",
+              "name": "[format('{0}/{1}', parameters('apimName'), 'signup')]",
+              "properties": {
+                "enabled": false,
+                "termsOfService": {
+                  "consentRequired": false,
+                  "enabled": false,
+                  "text": ""
+                }
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ApiManagement/service', parameters('apimName'))]",
+              "name": "[guid(resourceId('Microsoft.ApiManagement/service', parameters('apimName')), parameters('functionIdentityPrincipalId'), 'API Management Service Contributor')]",
+              "properties": {
+                "principalId": "[parameters('functionIdentityPrincipalId')]",
+                "principalType": "ServicePrincipal",
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '312a565d-c81f-4fd8-895a-4e21e48d571c')]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "[resourceId('Microsoft.Resources/deployments', format('azfn{0}', variables('resourceToken')))]"
+      ]
+    }
+  ],
+  "outputs": {
+    "RESOURCE_GROUP_ID": {
+      "type": "string",
+      "value": "[resourceGroup().id]"
+    },
+    "AZURE_CONTAINER_REGISTRY_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.containerRegistryEndpoint.value]"
+    },
+    "KEYCLOAK_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.keycloakUrl.value]"
+    },
+    "KEYCLOAK_REALM_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.realmUrl.value]"
+    },
+    "KEYCLOAK_DISCOVERY_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azmod{0}', variables('resourceToken'))), '2025-04-01').outputs.discoveryUrl.value]"
+    },
+    "APIM_OAUTH_REDIRECT_URI": {
+      "type": "string",
+      "value": "[reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', parameters('apimSubscriptionId'), parameters('apimResourceGroupName')), 'Microsoft.Resources/deployments', format('azapim{0}', variables('resourceToken'))), '2025-04-01').outputs.oauthRedirectUri.value]"
+    },
+    "DELEGATION_CALLBACK_URI": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azfn{0}', variables('resourceToken'))), '2025-04-01').outputs.callbackUrl.value]"
+    },
+    "DELEGATION_ENDPOINT_URL": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azfn{0}', variables('resourceToken'))), '2025-04-01').outputs.endpointUrl.value]"
+    },
+    "SERVICE_DELEGATION_NAME": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.Resources/deployments', format('azfn{0}', variables('resourceToken'))), '2025-04-01').outputs.functionName.value]"
+    }
+  }
+}

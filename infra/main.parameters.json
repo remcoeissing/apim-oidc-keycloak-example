@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": { "value": "${AZURE_ENV_NAME}" },
+    "location": { "value": "${AZURE_LOCATION}" },
+    "apimName": { "value": "${APIM_NAME}" },
+    "apimResourceGroupName": { "value": "${APIM_RESOURCE_GROUP_NAME}" },
+    "apimSubscriptionId": { "value": "${AZURE_SUBSCRIPTION_ID}" },
+    "apimProductName": { "value": "${APIM_PRODUCT_NAME}" },
+    "authorizationServerName": { "value": "${AUTHORIZATION_SERVER_NAME}" },
+    "keycloakRealmName": { "value": "${KEYCLOAK_REALM_NAME}" },
+    "apiAudience": { "value": "${API_AUDIENCE}" },
+    "applyProductPolicy": { "value": "${APPLY_PRODUCT_POLICY=false}" },
+    "keycloakAdminPassword": { "value": "${KEYCLOAK_ADMIN_PASSWORD}" },
+    "postgresAdminPassword": { "value": "${POSTGRES_ADMIN_PASSWORD}" },
+    "developerPortalClientSecret": { "value": "${DEVELOPER_PORTAL_CLIENT_SECRET}" },
+    "delegationClientSecret": { "value": "${DELEGATION_CLIENT_SECRET}" },
+    "delegationValidationKey": { "value": "${DELEGATION_VALIDATION_KEY}" },
+    "delegationValidationSecondaryKey": { "value": "${DELEGATION_VALIDATION_SECONDARY_KEY}" },
+    "enablePortalDelegation": { "value": "${ENABLE_PORTAL_DELEGATION=false}" }
+  }
+}

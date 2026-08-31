@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/refs/heads/main/schemas/v1.0/azure.yaml.json
+name: apim-oidc
+metadata:
+  template: apim-oidc@0.1.0
+services:
+  delegation:
+    project: ./src/Delegation.Function
+    language: dotnet
+    host: function
+infra:
+  provider: bicep
+  path: infra
+  module: main

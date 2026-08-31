@@ -1,0 +1,9 @@
+.azure/*
+!.azure/deployment-plan.md
+!.azure/*.example.env
+*.env
+*.parameters.local.json
+bin/
+obj/
+.vscode/
+.vs/
